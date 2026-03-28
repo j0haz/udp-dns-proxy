@@ -3,21 +3,23 @@ import socket
 from multiprocessing.pool import ThreadPool
 from scapy.all import DNS, DNSQR, DNSRR
 
-from cache_handler import CacheHandler
+from .cache_handler import CacheHandler
 
-class DnsProxy:
+class DnsProxyServer:
 
     REMOTE_SERVER_ADDR = ("9.9.9.9", 53)
 
-    def __init__(self, bind_addr: tuple, remote_server_addr: tuple = REMOTE_SERVER_ADDR, n_threads = 4, printLogs = True):
+    def __init__(self, bind_addr: tuple, remote_server_addr: tuple = REMOTE_SERVER_ADDR, n_threads = 8, printLogs = True):
     
         self.bind_addr = bind_addr
         self.remote_server_addr = remote_server_addr
         self.n_threads = n_threads
         self.cacheHandler = CacheHandler()
-        self.dummy_func = lambda _: _
-        self.log = self.log_func if printLogs else dummy_func
+        self.log = self.log_func if printLogs else self.dummy_func
 
+
+    def dummy_func(self, msg, lvl="INFO"):
+        pass
 
     def log_func(self, msg, lvl="INFO"):
         print(f"[*] {lvl}:", msg)
@@ -29,6 +31,7 @@ class DnsProxy:
         server_socket.bind(self.bind_addr)
         
         self.log("[main-thread] Listening on ({}, {}) for incoming DNS requests ...".format(*self.bind_addr))
+        self.log("[main-thread] Remote target server addr: ({}, {})".format(*self.remote_server_addr))
 
         try: 
         
@@ -83,7 +86,7 @@ class DnsProxy:
                 # ask remote server
 
                 remote_conn = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                remote_conn.settimeout(1.0)
+                remote_conn.settimeout(2.0)
                 
                 # send
                 self.log("[thread {}] sent query to ({}, {}), DNS tid: {}".format(threading.current_thread().ident, *self.remote_server_addr, dns_tid))
@@ -92,15 +95,24 @@ class DnsProxy:
                 # receive
                 dns_response, recvd_addr = None, (None, None)
 
-                while recvd_addr != self.remote_server_addr: 
+                while recvd_addr != self.remote_server_addr:
 
-                    dns_response, recvd_addr = remote_conn.recvfrom(1024)
+                    try:
+                        dns_response, recvd_addr = remote_conn.recvfrom(1024)
 
-                    if recvd_addr == self.remote_server_addr:
-                        dns_tid, queries, answers = self.parse_dns(dns_response)
-                        self.log("[thread {}] received {} bytes from ({}, {}), DNS tid: {}, responses: {}".format(threading.current_thread().ident, len(dns_response), *recvd_addr, dns_tid, answers))
+                        if recvd_addr == self.remote_server_addr:
+                            dns_tid, queries, answers = self.parse_dns(dns_response)
+                            self.log("[thread {}] received {} bytes from ({}, {}), DNS tid: {}, responses: {}".format(threading.current_thread().ident, len(dns_response), *recvd_addr, dns_tid, answers))
+                            break
+
+                    except socket.timeout:
+                        self.log(f"[thread {threading.current_thread().ident}] Timeout waiting for response")
                         break
-
+                    except Exception as e:
+                        self.log(f"[thread {threading.current_thread().ident}] Error receiving data: {e}")
+                        break
+                    finally:
+                        remote_conn.close()
 
         # send the response to the client  
         client_conn.sendto(dns_response, client_address)

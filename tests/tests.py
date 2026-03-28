@@ -1,13 +1,16 @@
-import dns_proxy
+from udp_dns_proxy.server import DnsProxyServer
 import unittest
 import re
 
 class TestStringMethods(unittest.TestCase):
 
-    def test_regex_cache(self):
 
-        proxy = dns_proxy.DnsProxy(('127.0.0.1', 5353))
+    def test_regex_cache(self):
+        
+        proxy = DnsProxyServer(('127.0.0.1', 5353))
         proxy.cacheHandler.static_cache = {}
+        proxy.cacheHandler.regex_cache = {}
+
         proxy.cacheHandler.regex_cache = {("googlesyndication.com", 1): (re.compile(r".*\.googlesyndication\.com$"), "0.0.0.0")}
         ip = proxy.cacheHandler.get("rq3rf932f3f.googlesyndication.com", 1, proxy.dummy_func)
         self.assertEqual(ip, '0.0.0.0')
@@ -15,7 +18,11 @@ class TestStringMethods(unittest.TestCase):
         self.assertEqual(ip, None)
 
     def test_parse_dns(self):
-        proxy = dns_proxy.DnsProxy(('127.0.0.1', 5353))
+        
+        proxy = DnsProxyServer(('127.0.0.1', 5353))
+        proxy.cacheHandler.static_cache = {}
+        proxy.cacheHandler.regex_cache = {}
+
         dns_response = b"\xd5\x79\x81\x80\x00\x01\x00\x03\x00\x00\x00\x01\x06\x6d\x6f\x62" \
             b"\x69\x6c\x65\x06\x65\x76\x65\x6e\x74\x73\x04\x64\x61\x74\x61\x09" \
             b"\x6d\x69\x63\x72\x6f\x73\x6f\x66\x74\x03\x63\x6f\x6d\x00\x00\x01" \
@@ -35,8 +42,12 @@ class TestStringMethods(unittest.TestCase):
 
 
     def test_read_in_hosts(self):
-        proxy = dns_proxy.DnsProxy(('127.0.0.1', 5353))
-        hosts_file = "./hosts-files/test-hosts"
+        
+        proxy = DnsProxyServer(('127.0.0.1', 5353))
+        proxy.cacheHandler.static_cache = {}
+        proxy.cacheHandler.regex_cache = {}
+        
+        hosts_file = "../hosts-files/test-hosts-file"
         hosts = proxy.cacheHandler.read_in_hosts( hosts_file )
         ip = proxy.cacheHandler.get("test.com", 1, proxy.dummy_func)
         self.assertEqual(ip, '127.0.0.1')
