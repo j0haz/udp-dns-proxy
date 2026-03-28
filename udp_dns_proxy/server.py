@@ -27,7 +27,7 @@ class DnsProxyServer:
 
     def serve(self):
 
-        server_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        server_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
         server_socket.bind(self.bind_addr)
         
         self.log("[main-thread] Listening on ({}, {}) for incoming DNS requests ...".format(*self.bind_addr))
@@ -40,7 +40,7 @@ class DnsProxyServer:
                 while True:
                     
                     # receive
-                    dns_request, client_address = server_socket.recvfrom(1024)
+                    dns_request, client_address = server_socket.recvfrom(8192)
                     self.log("[main-thread] Received {} bytes from ({}, {})".format(len(dns_request), *client_address))
 
                     # duplicate connection
@@ -85,34 +85,26 @@ class DnsProxyServer:
             else:
                 # ask remote server
 
-                remote_conn = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                remote_conn.settimeout(2.0)
-                
-                # send
-                self.log("[thread {}] sent query to ({}, {}), DNS tid: {}".format(threading.current_thread().ident, *self.remote_server_addr, dns_tid))
-                remote_conn.sendto(dns_request, self.remote_server_addr)
-                
-                # receive
-                dns_response, recvd_addr = None, (None, None)
+                try:
+                    remote_conn = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+                    remote_conn.connect(self.remote_server_addr)
+                    remote_conn.settimeout(2.0)
+                    
+                    # send
+                    self.log("[thread {}] sent query to ({}, {}), DNS tid: {}".format(threading.current_thread().ident, *self.remote_server_addr, dns_tid))
+                    remote_conn.send(dns_request)
+                    
+                    # receive
+                    dns_response = remote_conn.recv(8192)
+                    dns_tid, queries, answers = self.parse_dns(dns_response)
+                    self.log("[thread {}] received {} bytes, DNS tid: {}, responses: {}".format(threading.current_thread().ident, len(dns_response), dns_tid, answers))
 
-                while recvd_addr != self.remote_server_addr:
-
-                    try:
-                        dns_response, recvd_addr = remote_conn.recvfrom(1024)
-
-                        if recvd_addr == self.remote_server_addr:
-                            dns_tid, queries, answers = self.parse_dns(dns_response)
-                            self.log("[thread {}] received {} bytes from ({}, {}), DNS tid: {}, responses: {}".format(threading.current_thread().ident, len(dns_response), *recvd_addr, dns_tid, answers))
-                            break
-
-                    except socket.timeout:
-                        self.log(f"[thread {threading.current_thread().ident}] Timeout waiting for response")
-                        break
-                    except Exception as e:
-                        self.log(f"[thread {threading.current_thread().ident}] Error receiving data: {e}")
-                        break
-                    finally:
-                        remote_conn.close()
+                except socket.timeout:
+                    self.log(f"[thread {threading.current_thread().ident}] Timeout waiting for response")
+                except Exception as e:
+                    self.log(f"[thread {threading.current_thread().ident}] Error receiving data: {e}")
+                finally:
+                    remote_conn.close()
 
         # send the response to the client  
         client_conn.sendto(dns_response, client_address)
