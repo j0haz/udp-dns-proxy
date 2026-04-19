@@ -7,10 +7,10 @@ Additionally, this repository could have an educational impact on some people an
 ### ⏳ More info coming soon ... 
 still under development
 #### planning to do:
-- include DNS-response caching 
-- make configuration easier using .ini or .yml files
-- support more variation of dns-requests (qtype)
-- performance tests
-    - web page loading times for different configurations
-    - comparison with other dns servers like dnsmasq
+- [ ] include DNS-response caching 
+- [x] make configuration easier using .ini or .yml files -> I decided to use the in-built configparser to read in .ini-files instead of relying on 3rd party library for .yaml
+- [ ] support more variation of dns-requests (qtype)
+- [ ] performance tests
+    - [ ] web page loading times for different configurations
+    - [ ] comparison with other dns servers like dnsmasq
 - ...

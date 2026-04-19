@@ -1,5 +1,6 @@
 import re
 import threading
+import configparser
 
 class CacheHandler:
 
@@ -13,7 +14,7 @@ class CacheHandler:
 
 
         self.regex_cache = {
-            ("googlesyndication.com", 1): (re.compile(r".*\.googlesyndication\.com$"), "0.0.0.0"),
+            #("googlesyndication.com", 1): (re.compile(r".*\.googlesyndication\.com$"), "0.0.0.0"),
         }
 
 
@@ -44,7 +45,7 @@ class CacheHandler:
         return None
 
     
-    def read_in_hosts(self, path) -> dict:
+    def load_hosts_file(self, path) -> dict:
 
         hosts = []
 
@@ -64,6 +65,69 @@ class CacheHandler:
                         hosts += [ t ]
 
             for ip, host in hosts:
-                ipv4 = "." in ip
+                ipv4 = self.is_ip_address(ip) == 1
                 self.static_cache[ (host, 1 if ipv4 else 28) ] = ip 
                 #print(f"Cached: {host} (type {1 if ipv4 else 28}) -> {ip}")  # Debug line
+    
+
+    def load_config(self, path):
+
+        config = configparser.ConfigParser()
+        config.read(path)
+
+        for section in config:
+            for regex in config[section]:
+                ip = config[section][regex]
+                try:
+                    substr = self.extract_longest_non_special(regex)
+                    typ = self.is_ip_address(ip)
+                    if typ != -1:
+                        self.regex_cache[(substr, typ)] = (re.compile(regex), ip)
+                except Exception as e:
+                    print(section, regex, ip, e)
+
+    def is_ip_address(self, s):
+        # IPv4 regex
+        ipv4_pattern = r'^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$'
+
+        # IPv6 regex (simplified, covers most cases)
+        ipv6_pattern = r'^([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$'
+
+        if re.match(ipv4_pattern, s):
+            return 1 # IPv4
+        elif re.match(ipv6_pattern, s):
+            return 28 # IPv6
+        else:
+            return -1 # Not an IP address
+
+
+    def extract_longest_non_special(self, s):
+        # Regex metacharacters (excluding '.' since we handle \. separately)
+        metachars = {'^', '$', '*', '+', '?', '{', '}', '[', ']', '|', '(', ')'}
+
+        current = []
+        longest = []
+        i = 0
+        n = len(s)
+
+        while i < n:
+            if s[i] == '\\' and i + 1 < n and s[i+1] == '.':
+                # Treat \. as a literal dot
+                current.append('.')
+                i += 2
+            elif s[i] not in metachars and s[i] != '\\':
+                # Treat as non-special character
+                current.append(s[i])
+                i += 1
+            else:
+                # Metacharacter or unrecognized escape sequence
+                if len(current) > len(longest):
+                    longest = current.copy()
+                current.clear()
+                i += 1
+
+        # Final check
+        if len(current) > len(longest):
+            longest = current
+
+        return ''.join(longest)

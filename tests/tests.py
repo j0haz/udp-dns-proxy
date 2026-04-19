@@ -48,7 +48,7 @@ class TestStringMethods(unittest.TestCase):
         proxy.cacheHandler.regex_cache = {}
         
         hosts_file = "../hosts-files/test-hosts-file"
-        hosts = proxy.cacheHandler.read_in_hosts( hosts_file )
+        hosts = proxy.cacheHandler.load_hosts_file( hosts_file )
         ip = proxy.cacheHandler.get("test.com", 1, proxy.dummy_func)
         self.assertEqual(ip, '127.0.0.1')
         ip = proxy.cacheHandler.get("test.de", 1, proxy.dummy_func)
