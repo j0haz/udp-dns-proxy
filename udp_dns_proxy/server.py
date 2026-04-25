@@ -167,7 +167,7 @@ class DnsProxyServer:
             aa=1,               # Authoritative Answer
             tc=0,               # Truncated (0 for complete response)
             rd=0,               # Recursion Desired
-            ra=1,               # Recursion Available
+            ra=0,               # Recursion Available
             z=0,                # Reserved
             rcode=0,            # No error
             qdcount=1,          # 1 question

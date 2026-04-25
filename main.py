@@ -7,6 +7,7 @@ if __name__ == "__main__":
 
     proxy = DnsProxyServer( bind_addr, remote_server_addr = remote_server_addr, n_threads = 64, printLogs = True )
 
-    proxy.cacheHandler.read_in_hosts("./hosts-files/test-hosts-file")
+    proxy.cacheHandler.load_hosts_file("./config/test.hosts")
+    proxy.cacheHandler.load_config("./config/test-regex.ini")
     
     proxy.serve()
